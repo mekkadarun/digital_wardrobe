@@ -44,7 +44,7 @@ python scripts/download_models.py                    # SAM + pose model -> model
 | Level | Asmita | Avery | Arun | Chloe |
 |---|---|---|---|---|
 | **1** | `face_detection`, `torso_estimation`, **`level1/pipeline`**, `run_level1`, `review_tool` | `grabcut_segmentation` | `refinement` | `evaluation/dataset`, `metrics_level1`, real fixture set |
-| **Shared** | `common/visualization` | `common/config`, `common/morphology`, `common/white_balance` | `common/color`, `evaluation/mask_metrics` | `common/io_utils`, `evaluation/labels`, `download_models` |
+| **Shared** | `common/visualization` | `common/config`, `common/morphology`, `common/white_balance` | `common/color`, `evaluation/mask_metrics`, `download_models` (done) | `common/io_utils`, `evaluation/labels` |
 | **2** | `pose_estimation`, `prompt_generation` | `sam_segmentation`, **`level2/pipeline`** | `metrics_level2` | `categorization`, `run_level2` |
 | **3** | `failure_analysis` (all levels), `owner_identification` | `representative`, **`level3/pipeline`** | `features`, `clustering`, `query`, `run_level3`, `query_item` | `wardrobe`, `metrics_level3` |
 
@@ -88,7 +88,7 @@ Work down your own list from top to bottom.
 | 3 | Wed 11/25 | `level1/grabcut_segmentation.py` | `person.png` + `torso_box.json` + `face_box.json`, compare with `mask_top.png` |
 | 4 | Wed 11/25 | `common/white_balance.py` | `person_tinted.png` |
 | 5 | Thu 11/26 - Fri 11/27 | tune GrabCut + white balance | real T-shirt photos (failures from Asmita's run) |
-| 6 | Sat 11/28 - Mon 11/30 | `level2/sam_segmentation.py` | `person.png` + `prompts_*.json` (download the SAM checkpoint by hand until `download_models` is merged) |
+| 6 | Sat 11/28 - Mon 11/30 | `level2/sam_segmentation.py` | `person.png` + `prompts_*.json` (SAM weights: `python scripts/download_models.py --only sam`) |
 | 7 | Tue 12/1 | **JOIN** `level2/pipeline.py` | waits for: pose, prompts, SAM, categorization, morphology, white_balance, color |
 | 8 | Wed 12/2 | fix L2 failures | Chloe's `run_level2` outputs on real photos |
 | 9 | Thu 12/3 | `level3/representative.py` | `cutouts/` grouped by `cutouts.csv` |
@@ -120,10 +120,9 @@ Work down your own list from top to bottom.
 | 5 | Thu 11/26 | `evaluation/metrics_level1.py` | `l1_predictions.csv` + `review_example.csv` + `mask_*.png` |
 | 6 | Fri 11/27 | run L1 metrics, make the L1 results table | real L1 outputs + labels |
 | 7 | Sat 11/28 - Sun 11/29 | `level2/categorization.py` | `mask_top/bottom/dress.png` + `keypoints.json` |
-| 8 | Sun 11/29 | `scripts/download_models.py` | - |
-| 9 | Wed 12/2 | `scripts/run_level2.py` | Avery's L2 pipeline on `real/`, then all photos |
-| 10 | Thu 12/3 | `level3/wardrobe.py` | entries built by hand from `cutouts.csv` |
-| 11 | Fri 12/4 | `evaluation/metrics_level3.py` | `owner_predictions.csv` + `cluster_assignments.csv` |
+| 8 | Wed 12/2 | `scripts/run_level2.py` | Avery's L2 pipeline on `real/`, then all photos |
+| 9 | Thu 12/3 | `level3/wardrobe.py` | entries built by hand from `cutouts.csv` |
+| 10 | Fri 12/4 | `evaluation/metrics_level3.py` | `owner_predictions.csv` + `cluster_assignments.csv` |
 
 ## Adding data
 
