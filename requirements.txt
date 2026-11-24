@@ -1,0 +1,22 @@
+# Python 3.10-3.12 (mediapipe does not support newer versions yet)
+# python -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt && pip install -e .
+
+# --- core / classical CV ---
+numpy>=1.24,<2.0          # <2.0 for mediapipe + facenet-pytorch
+opencv-python>=4.8        # Haar, GrabCut, k-means, morphology
+scikit-learn>=1.3         # k-means, agglomerative clustering, ARI
+scikit-image>=0.21        # LBP, CIEDE2000
+Pillow>=10.0,<10.3        # facenet-pytorch pin
+matplotlib>=3.7           # figures for slides / report
+pandas>=2.0               # logs + metrics tables
+PyYAML>=6.0               # config
+
+# --- pretrained models ---
+mediapipe>=0.10.9,<0.10.15  # Pose Landmarker (Tasks API)
+torch==2.2.2              # pinned to match facenet-pytorch
+torchvision==0.17.2
+segment-anything @ git+https://github.com/facebookresearch/segment-anything.git
+facenet-pytorch==2.6.0    # MTCNN + FaceNet
+
+# --- dev ---
+pytest>=7.4

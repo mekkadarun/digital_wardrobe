@@ -1,0 +1,7 @@
+{
+ "x": 135,
+ "y": 155,
+ "w": 210,
+ "h": 270,
+ "_note": "expected torso_estimation output for face_box.json with config defaults"
+}
