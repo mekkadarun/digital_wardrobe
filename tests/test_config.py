@@ -1,4 +1,4 @@
-"""Tests for wardrobe.common.color (owner: Avery). Uses only tests/fixtures, no other module needed."""
+"""Tests for config.py (owner: Avery). Uses only tests/fixtures, no other module needed."""
 
 from pathlib import Path
 from wardrobe.common.config import load_config, get, REPO_ROOT
