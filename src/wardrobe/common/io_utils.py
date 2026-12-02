@@ -114,8 +114,9 @@ def read_rows(
     """Read a CSV into a list of dicts (all values come back as strings).
 
     Pass a *_COLUMNS tuple as `columns` to fail fast if the header is wrong.
-    Note: bools come back as "True"/"False" and blanks as "", so convert
-    them where you use them (e.g. row["passed"] == "True").
+    Note: bool columns (found, passed, is_owner) are 1/0 in the fixtures and
+    blanks come back as "", so convert where you use them
+    (metrics_level1.as_bool handles 1/0 and True/False).
     """
     path = Path(path)
     with open(path, newline="", encoding="utf-8") as f:
