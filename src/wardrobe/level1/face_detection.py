@@ -1,5 +1,5 @@
 """Find faces with the Viola-Jones Haar cascade."""
-# Owner: Asmita
+# Owner: Arun
 # Level: 1
 # In:   image
 # Out:  BBox of largest face or None

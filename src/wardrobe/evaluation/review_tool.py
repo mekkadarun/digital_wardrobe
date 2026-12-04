@@ -1,5 +1,5 @@
 """Pass/fail review of cutouts against the written rubric (README); two reviewers per photo; saves to CSV."""
-# Owner: Asmita
+# Owner: Avery
 # In:   folder of cutouts + reviewer name
 # Out:  CSV with REVIEW_COLUMNS
 # Mock: tests/fixtures/cutouts/

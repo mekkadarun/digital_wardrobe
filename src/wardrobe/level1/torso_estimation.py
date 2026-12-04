@@ -1,5 +1,5 @@
 """Estimate the torso rectangle from the face box using body proportions."""
-# Owner: Asmita
+# Owner: Arun
 # Level: 1
 # In:   face BBox + image shape
 # Out:  torso BBox

@@ -7,7 +7,6 @@ venv/
 
 # data, weights, results stay local
 data/raw/*
-data/enrollment/*
 data/labels/*
 !data/**/.gitkeep
 models/*

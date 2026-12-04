@@ -1,5 +1,5 @@
 """Level 1 end to end: photo in, T-shirt cutout + main color out."""
-# Owner: Asmita (integration)
+# Owner: Arun (integration)
 # Level: 1
 # In:   image path
 # Out:  Level1Result

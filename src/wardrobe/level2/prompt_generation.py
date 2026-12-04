@@ -1,5 +1,5 @@
 """Turn keypoints into SAM point prompts: positive on torso and legs, negative on face and hands."""
-# Owner: Asmita
+# Owner: Avery
 # Level: 2
 # In:   Pose
 # Out:  list[PointPrompts] (upper, lower)

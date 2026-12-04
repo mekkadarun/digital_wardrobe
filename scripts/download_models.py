@@ -5,7 +5,6 @@
 # Usage:  python scripts/download_models.py            # download everything that's missing
 #         python scripts/download_models.py --only pose
 #         python scripts/download_models.py --force    # re-download even if the file exists
-# FaceNet weights (Level 3) are not needed here: facenet-pytorch downloads them on first use.
 
 import argparse
 import sys
