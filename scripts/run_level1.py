@@ -1,5 +1,5 @@
 """CLI: run the Level 1 pipeline on one image or a folder; writes cutouts + L1 predictions CSV."""
-# Owner: Asmita
+# Owner: Arun
 # Level: 1
 
 # TODO: argparse --input --output

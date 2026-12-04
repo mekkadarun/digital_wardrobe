@@ -1,8 +1,7 @@
 # Data (local only, not committed)
 
-See **"Adding data"** in the main [README](../README.md) for how to shoot, name, log, and label photos.
+See **"Data"** in the main [README](../README.md).
 
-- `raw/`: single-person photos, `<person>_<garments>_<setting>_<NN>.jpg` (e.g. `arun_g02-g05_outdoor_03.jpg`)
-- `enrollment/`: one face photo per person (`arun.jpg`)
-- `labels/`: hand-labeled masks, `<photo_stem>__<category>.png`; `labels/raw/` holds the exported polygon JSON
-- `garment_log.csv`: ground truth (this IS committed)
+- `raw/`: the dataset subset images
+- `labels/`: masks, `<image_stem>__<category>.png` (0/255), written by the import script
+- `garment_log.csv`: kept for the synthetic tests' format; real color ground truth is the hand-tagged color CSV
