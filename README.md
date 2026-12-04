@@ -49,7 +49,7 @@ pytest                                               # everything should pass
 |---|---|---|---|
 | **1** | `face_detection`, `torso_estimation`, `refinement` (done), **`level1/pipeline`**, `run_level1` | `grabcut_segmentation` (done) | `evaluation/dataset` (done), `metrics_level1` (done) |
 | **2** | `metrics_level2` | `pose_estimation`, `prompt_generation`, `sam_segmentation`, **`level2/pipeline`** | `categorization`, `run_level2` |
-| **Shared** | `common/color` (done), `evaluation/mask_metrics` (done), `common/visualization`, `evaluation/failure_analysis`, `download_models` (done) | `common/config` (done), `common/morphology` (done), `common/white_balance`, `evaluation/review_tool` | `common/io_utils` (done), `evaluation/labels` (done), **dataset import** |
+| **Shared** | `common/color` (done), `evaluation/mask_metrics` (done), `common/visualization`, `evaluation/failure_analysis`, `download_models` / `download_dataset` / `import_dataset` (done) | `common/config` (done), `common/morphology` (done), `common/white_balance`, `evaluation/review_tool` | `common/io_utils` (done), `evaluation/labels` (done), color tagging |
 
 **Bold** = integration: connects finished modules.
 
@@ -84,25 +84,36 @@ only the JOIN steps need other people's merged files.
 
 | # | Target | Task | Test with |
 |---|---|---|---|
-| 1 | Fri 12/4 - Sat 12/5 | **dataset import** (see "Data" below) | the downloaded dataset |
+| 1 | Fri 12/4 - Sat 12/5 | tag colors in `data/color_labels.csv`; make `metrics_level1` read ground truth from `dataset_index.csv` + `color_labels.csv` (instead of file names + garment log) | `data/` after `import_dataset.py` (see "Data") |
 | 2 | Sat 12/5 | `level2/categorization.py` | `mask_top/bottom/dress.png` + `keypoints.json` |
 | 3 | Sat 12/5 | run L1 metrics, make the L1 results table | Arun's `run_level1` outputs |
 | 4 | Sun 12/6 | `scripts/run_level2.py` | Avery's L2 pipeline on the dataset subset |
 
 ## Data
 
-We use a **public dataset** with pixel-level garment labels instead of shooting and labeling our own photos.
-This gives a bigger test set, and the ground truth is drawn by someone else (more objective, TA feedback #1).
+We use a **public dataset** instead of shooting and labeling our own photos:
+[Eye_And_600_Combine_Dataset v2](https://universe.roboflow.com/naeem-khan/eye_and_600_combine_dataset/dataset/2)
+(Roboflow Universe, **CC BY 4.0**, cite it in the slides and report). 785 photos of people, pixel-level polygon labels
+for shirt / jacket / pants / dress. The ground truth is drawn by someone else, so it's more objective (TA feedback #1).
 
-- **Images and masks** come from the dataset. An import script maps its labels to ours
-  (e.g. upper clothes + coat -> `top`, pants + skirt -> `bottom`, dress -> `dress`) and writes:
-  - `data/raw/<image>.jpg`
-  - `data/labels/<image_stem>__<category>.png` (0/255, same names `mask_metrics` and `metrics_level1` already read)
-- **Pick a subset** (about 50-100 images): one person, face visible, top visible, upper body or more in frame.
-- **Colors** are not in most segmentation datasets. Tag the garment colors of the subset by hand in a CSV
-  (one row per image and garment, using only `COLOR_NAMES`), so color accuracy has ground truth.
-- **Cite** the dataset in the slides and report, and follow its license (academic use).
-- Images, labels, and weights stay out of git (`.gitignore`). Share them through the drive.
+```bash
+export ROBOFLOW_API_KEY=...          # your own free key: app.roboflow.com -> Settings -> API Keys (never commit it)
+python scripts/download_dataset.py   # -> data/roboflow/ (52 MB)
+python scripts/import_dataset.py     # -> data/raw/, data/labels/, data/dataset_index.csv, data/color_labels.csv
+```
+
+- **Classes:** shirt + jacket -> `top`, pants -> `bottom`, dress -> `dress`.
+- **Masks:** `data/labels/<image_stem>__<category>.png` (0/255), the names `mask_metrics` and `metrics_level1` read.
+- **Test sets** (`data/dataset_index.csv`): faces are counted with MediaPipe, not our Haar detector, so a Haar miss
+  counts as a Level 1 failure instead of silently dropping the image.
+  - Level 1: exactly one face, a labeled top, no dress (375 images)
+  - Level 2: exactly one face (495 images)
+  - The index also stores MediaPipe's face box, a reference for checking `face_detection`.
+- **Colors** aren't in the dataset. `data/color_labels.csv` lists the garments of a 40-image, category-balanced
+  subset with blank `color` / `color_2` columns: fill them in by hand with `COLOR_NAMES` only, then commit it.
+- **Limits** (say these in the report): studio / store photos (clean backgrounds, good light), so harder settings
+  (dim, busy, sitting) are rare; only some garments per image are labeled, so we score labeled garments only.
+- `dataset_index.csv` and `color_labels.csv` are committed (text only). Images, masks, and the download stay out of git.
 
 ## Evaluation (addresses TA feedback #1: pass/fail is subjective)
 

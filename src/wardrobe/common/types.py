@@ -34,6 +34,14 @@ REVIEW_COLUMNS = ("photo", "level", "garment_index", "reviewer", "passed", "note
 L1_PRED_COLUMNS = ("photo", "found", "color_1", "color_2", "color_3")
 L2_PRED_COLUMNS = ("photo", "garment_index", "category", "color_1", "color_2", "color_3")
 
+# Public dataset (scripts/import_dataset.py writes these)
+DATASET_INDEX_COLUMNS = ("image", "split", "source_file", "categories", "n_faces",
+                         "face_x", "face_y", "face_w", "face_h", "level1", "level2")
+#   categories: labeled garments joined by ";" (e.g. "bottom;top"); face_*: MediaPipe reference face box (blank if != 1 face)
+#   level1/level2: 1 if the image is in that level's test set
+COLOR_LABEL_COLUMNS = ("image", "category", "color", "color_2")
+#   hand-tagged color ground truth for the color subset; color/color_2 from COLOR_NAMES (color_2 blank if solid)
+
 # Hand-labeled masks (objective eval subset): data/labels/<photo_stem>__<category>.png, 0/255 PNG
 LABEL_MASK_PATTERN = r"^(?P<stem>.+)__(?P<category>top|bottom|dress)\.png$"
 
