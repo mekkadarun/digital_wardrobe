@@ -10,7 +10,8 @@ level1:
   torso_height_faces: 3.0    # Arun: taller boxes pull in the pants (precision drops)
   grabcut_iters: 5           # Avery
   morph_kernel: 5            # Avery
-  white_balance: gray_world  # Avery: none | gray_world
+  white_balance: none        # none | gray_world. Studio photos are already neutral: color top-1 on 58 labeled tops
+                             # none 0.78, gray_world on the non-garment pixels 0.71, on the whole image 0.53
   kmeans_k: 4                # Arun
   color_top_k: 3             # Arun
   color_min_fraction: 0.15   # Arun: smaller clusters are not reported

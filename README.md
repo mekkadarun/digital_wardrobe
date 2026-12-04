@@ -109,8 +109,9 @@ python scripts/import_dataset.py     # -> data/raw/, data/labels/, data/dataset_
   - Level 1: exactly one face, a labeled top, no dress (375 images)
   - Level 2: exactly one face (495 images)
   - The index also stores MediaPipe's face box, a reference for checking `face_detection`.
-- **Colors** aren't in the dataset. `data/color_labels.csv` lists the garments of a 40-image, category-balanced
-  subset with blank `color` / `color_2` columns: fill them in by hand with `COLOR_NAMES` only, then commit it.
+- **Colors** aren't in the dataset. `data/color_labels.csv` has hand-checked colors (`COLOR_NAMES` only) for
+  80 garments, one per image: 64 are Level 1 tops (4-6 per color), the rest dresses and bottoms for Level 2.
+  Shades whose name is debatable (salmon, turquoise, maroon, cream, olive) were left out on purpose.
 - **Limits** (say these in the report): studio / store photos (clean backgrounds, good light), so harder settings
   (dim, busy, sitting) are rare; only some garments per image are labeled, so we score labeled garments only.
 - `dataset_index.csv` and `color_labels.csv` are committed (text only). Images, masks, and the download stay out of git.
@@ -127,7 +128,9 @@ python scripts/import_dataset.py     # -> data/raw/, data/labels/, data/dataset_
 
 ## Color (addresses TA feedback #2)
 
-- **White balance first** (`common/white_balance`, gray-world). Report color accuracy with and without it.
+- **White balance** (`common/white_balance`, gray-world) was measured, not assumed: on this studio-lit dataset it
+  lowers color accuracy, so the default is `none` (see "Results so far" under Running Level 1). When turned on,
+  the cast is estimated from the non-garment pixels, because a garment filling the frame looks like a color cast.
 - **Fixed color names:** each CIELAB k-means centroid maps to the nearest of the 13 `COLOR_NAMES` (CIEDE2000).
 - **Top 1-3 colors** per garment (`Garment.colors`). This covers patterned garments.
 - Metrics: top-1 accuracy, top-3 hit rate, and second-color recall for patterned items.
@@ -161,7 +164,7 @@ python scripts/import_dataset.py       # -> data/raw/, data/labels/, data/datase
 python scripts/run_level1.py                      # Level 1 test set (375 images), ~10 min on 14 workers
 python scripts/run_level1.py --limit 20           # quick try
 python scripts/run_level1.py --input data/raw/rf_train_0005.jpg   # one image
-python scripts/run_level1.py --white-balance none --output outputs/level1_nowb   # color without white balance (TA #2)
+python scripts/run_level1.py --white-balance gray_world --output outputs/level1_gw   # color with white balance (TA #2)
 ```
 
 `--workers N` sets the number of parallel processes (default: CPU count - 2). Settings live in
@@ -177,6 +180,14 @@ python -m wardrobe.evaluation.mask_metrics outputs/level1/masks --category top \
 This scores every image in the Level 1 test set; an image with no prediction counts as IoU 0. Score only after a
 full run (after `--limit 20`, the other 355 images count as misses).
 
+```bash
+python -m wardrobe.evaluation.color_accuracy outputs/level1/l1_predictions.csv --save
+```
+
+Color accuracy against `data/color_labels.csv`, on the labeled tops the pipeline found: top-1 (the main color is
+right), top-3 (it is anywhere in the 1-3 predicted colors), color_2 recall (two-color garments), and a per-color
+table showing what each color was called when wrong.
+
 ### 4. See the results
 
 Everything is in `outputs/level1/` (not in git):
@@ -189,6 +200,8 @@ Everything is in `outputs/level1/` (not in git):
 | `l1_details.csv` | per image: the step that failed (`face` / `torso` / `mask` / blank), face and torso boxes, seconds |
 | `per_garment_scores.csv` | per image: IoU, precision, recall, passed (IoU >= 0.7) |
 | `summary_scores.csv` | the mean scores for the whole set |
+| `color_scores.csv` | per labeled top: true color(s), predicted colors, top-1 / top-3 hit |
+| `color_by_color.csv` | per color: how many labeled, top-1 / top-3 hits, what it was called when wrong |
 
 ```bash
 xdg-open outputs/level1/cutouts        # browse the cutouts
@@ -201,17 +214,31 @@ xdg-open outputs/level1/cutouts        # browse the cutouts
 
 | Set | Images | Mean IoU | Precision | Recall | Pass (IoU >= 0.7) |
 |---|---|---|---|---|---|
-| all | 375 | 0.609 | 0.74 | 0.66 | 59% |
-| valid split (never tuned on) | 62 | 0.611 | 0.72 | 0.67 | 60% |
-| face found | 308 | 0.742 | 0.91 | 0.80 | 72% |
+| all | 375 | 0.606 | 0.74 | 0.65 | 58% |
+| valid split (never tuned on) | 62 | 0.615 | 0.72 | 0.68 | 61% |
+| face found | 313 | 0.726 | 0.89 | 0.78 | 69% |
 
 - **Face detection is the bottleneck:** Haar finds no usable face in 62 images (turned heads, sunglasses,
-  small faces). When it does find the face, 72% of tops pass.
+  small faces). When it does find the face, 69% of tops pass.
 - **GrabCut splits some garments:** a white top on a light wall, or a two-color jacket where only one half is kept.
 - **Tuning** (on train-split images only): torso box 3 x 3 -> 5 x 3 face sizes (sleeves were cut off; taller boxes
   pull in the pants), and the face must be in the top 40% of the image (plain "largest face" often picked a hand
   or a fabric pattern).
-- Color accuracy needs `data/color_labels.csv` filled in first.
+
+**Color** (58 labeled tops the pipeline found, out of 64):
+
+| White balance | Top-1 | Top-3 | Color_2 recall (12 two-color) |
+|---|---|---|---|
+| none (default) | 0.78 | 0.90 | 0.58 |
+| gray-world, cast from non-garment pixels | 0.71 | 0.79 | 0.58 |
+| gray-world, cast from whole image | 0.53 | 0.71 | 0.58 |
+
+- **Gray-world hurts here:** the photos are studio-lit and already neutral, and a garment that fills the frame
+  looks like a color cast, so whole-image gray-world turned 5 of 6 green tops "gray". Estimating the cast from
+  the non-garment pixels fixes most of that, but skin in those pixels still pushes purple toward blue.
+- **Always right:** black, white, gray, red. **Weakest:** orange (called red or beige), pink (called white or
+  gray when pale), brown (dark brown called black). Each color has only 4-6 tops, so one miss is ~20% of a color.
+- Secondary colors can change between runs (a cluster near the 15% cutoff), so top-3 varies by about +-0.02.
 
 ### Tests
 

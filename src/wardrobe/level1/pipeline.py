@@ -61,7 +61,7 @@ def run_level1(image: Union[np.ndarray, str, Path], cfg: Optional[dict] = None, 
     if mask.sum() < MIN_GARMENT_FRACTION * torso.w * torso.h:
         return Level1Result(face=face, torso=torso, garment=None)
 
-    balanced = white_balance(image, method=c["white_balance"])
+    balanced = white_balance(image, method=c["white_balance"], mask=~mask)   # cast from non-garment pixels
     colors, fractions, labs = dominant_colors(balanced, mask, k=c["kmeans_k"], top_k=c["color_top_k"],
                                               min_fraction=c["color_min_fraction"])
     garment = Garment(mask=mask, cutout=make_cutout(image, mask), category="top", colors=colors,

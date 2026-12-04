@@ -1,10 +1,12 @@
 """Tests for wardrobe.level1.pipeline (owner: Arun). Uses tests/fixtures with the fixture face box
 (Haar can't see the drawn face), so every other step runs for real."""
+import copy
 import json
 from pathlib import Path
 
 import numpy as np
 
+from wardrobe.common.config import load_config
 from wardrobe.common.io_utils import load_image, load_mask
 from wardrobe.common.types import BBox
 from wardrobe.level1.pipeline import make_cutout, run_level1
@@ -27,7 +29,9 @@ def test_red_shirt_end_to_end():
 
 
 def test_tinted_photo_still_red_with_white_balance():
-    r = run_level1(FIX / "person_tinted.png", face_detector=lambda img: FACE)
+    cfg = copy.deepcopy(load_config())
+    cfg["level1"]["white_balance"] = "gray_world"          # config default is "none" (dataset is studio-lit)
+    r = run_level1(FIX / "person_tinted.png", cfg, face_detector=lambda img: FACE)
     assert r.garment is not None and r.garment.colors[0] == "red"
 
 
