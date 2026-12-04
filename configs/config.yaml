@@ -6,8 +6,8 @@ paths:
   outputs: outputs
 
 level1:
-  torso_width_faces: 3.0     # Arun
-  torso_height_faces: 3.0    # Arun
+  torso_width_faces: 5.0     # Arun: tuned on 48 train-split images (3 -> 5 raised IoU 0.52 -> 0.58)
+  torso_height_faces: 3.0    # Arun: taller boxes pull in the pants (precision drops)
   grabcut_iters: 5           # Avery
   morph_kernel: 5            # Avery
   white_balance: gray_world  # Avery: none | gray_world

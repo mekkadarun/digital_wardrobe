@@ -139,3 +139,83 @@ python scripts/import_dataset.py     # -> data/raw/, data/labels/, data/dataset_
 - **Public dataset instead of our own photos.** Larger test set with independent pixel-level ground truth.
 - **Objective segmentation metric** (TA feedback): IoU on labeled masks, plus pass/fail from two reviewers with Cohen's kappa.
 - **Color** (TA feedback): white balance, a fixed list of color names (CIEDE2000), and the top 1-3 colors per garment.
+
+## Running Level 1
+
+Level 1 finds the T-shirt from the face: **Haar face -> torso box (5 x 3 face sizes) -> GrabCut -> skin removal +
+mask cleanup -> white balance -> color names.**
+
+### 1. One-time setup
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt && pip install -e .
+export ROBOFLOW_API_KEY=...            # your own key: app.roboflow.com -> Settings -> API Keys
+python scripts/download_dataset.py     # -> data/roboflow/
+python scripts/import_dataset.py       # -> data/raw/, data/labels/, data/dataset_index.csv
+```
+
+### 2. Run it
+
+```bash
+python scripts/run_level1.py                      # Level 1 test set (375 images), ~10 min on 14 workers
+python scripts/run_level1.py --limit 20           # quick try
+python scripts/run_level1.py --input data/raw/rf_train_0005.jpg   # one image
+python scripts/run_level1.py --white-balance none --output outputs/level1_nowb   # color without white balance (TA #2)
+```
+
+`--workers N` sets the number of parallel processes (default: CPU count - 2). Settings live in
+`configs/config.yaml` (`level1:` section).
+
+### 3. Score it
+
+```bash
+python -m wardrobe.evaluation.mask_metrics outputs/level1/masks --category top \
+    --index data/dataset_index.csv --level 1 --quiet --save outputs/level1
+```
+
+This scores every image in the Level 1 test set; an image with no prediction counts as IoU 0. Score only after a
+full run (after `--limit 20`, the other 355 images count as misses).
+
+### 4. See the results
+
+Everything is in `outputs/level1/` (not in git):
+
+| File | What's in it |
+|---|---|
+| `cutouts/<image>.png` | the extracted garment on white (compare with `data/raw/<image>.jpg`) |
+| `masks/<image>__top.png` | the predicted mask (white = garment); the true one is `data/labels/<image>__top.png` |
+| `l1_predictions.csv` | per image: garment found (1/0) and its top 1-3 color names |
+| `l1_details.csv` | per image: the step that failed (`face` / `torso` / `mask` / blank), face and torso boxes, seconds |
+| `per_garment_scores.csv` | per image: IoU, precision, recall, passed (IoU >= 0.7) |
+| `summary_scores.csv` | the mean scores for the whole set |
+
+```bash
+xdg-open outputs/level1/cutouts        # browse the cutouts
+```
+
+- **Precision** low = skin or background leaked into the cutout. **Recall** low = part of the garment is missing.
+- Sort `per_garment_scores.csv` by `iou` to find the worst cases, then look them up in `l1_details.csv`.
+
+### 5. Results so far (375 images)
+
+| Set | Images | Mean IoU | Precision | Recall | Pass (IoU >= 0.7) |
+|---|---|---|---|---|---|
+| all | 375 | 0.609 | 0.74 | 0.66 | 59% |
+| valid split (never tuned on) | 62 | 0.611 | 0.72 | 0.67 | 60% |
+| face found | 308 | 0.742 | 0.91 | 0.80 | 72% |
+
+- **Face detection is the bottleneck:** Haar finds no usable face in 62 images (turned heads, sunglasses,
+  small faces). When it does find the face, 72% of tops pass.
+- **GrabCut splits some garments:** a white top on a light wall, or a two-color jacket where only one half is kept.
+- **Tuning** (on train-split images only): torso box 3 x 3 -> 5 x 3 face sizes (sleeves were cut off; taller boxes
+  pull in the pants), and the face must be in the top 40% of the image (plain "largest face" often picked a hand
+  or a fabric pattern).
+- Color accuracy needs `data/color_labels.csv` filled in first.
+
+### Tests
+
+```bash
+pytest                                 # all modules, synthetic fixtures (no dataset or weights needed)
+pytest tests/test_level1_pipeline.py   # Level 1 end to end on the fixture photo
+```
