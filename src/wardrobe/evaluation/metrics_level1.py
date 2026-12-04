@@ -26,6 +26,7 @@ import numpy as np
 from sklearn.metrics import cohen_kappa_score
 
 from wardrobe.common import io_utils
+from wardrobe.common.config import load_config
 from wardrobe.common.types import COLOR_NAMES, L1_PRED_COLUMNS, REVIEW_COLUMNS
 from wardrobe.evaluation import dataset
 
@@ -151,10 +152,13 @@ def compute_metrics(
     garment_log: PathLike,
     labels_dir: Optional[PathLike] = None,
     pred_mask_dir: Optional[PathLike] = None,
-    pass_iou: float = 0.5,
+    pass_iou: Optional[float] = None,
     pred_mask_template: str = "{stem}.png",
 ) -> tuple[dict, list[dict]]:
-    """Returns (metrics dict, per-photo rows). IoU is skipped (NaN) without mask dirs."""
+    """Returns (metrics dict, per-photo rows). IoU is skipped (NaN) without mask dirs.
+    pass_iou defaults to evaluation.pass_iou in config.yaml (0.7)."""
+    if pass_iou is None:
+        pass_iou = load_config()["evaluation"]["pass_iou"]
     preds = io_utils.read_rows(pred_csv, L1_PRED_COLUMNS)
     photos = [r["photo"] for r in preds]
     if len(set(photos)) != len(photos):
@@ -187,7 +191,7 @@ def main(argv=None) -> dict:
     p.add_argument("--labels", default=None, help="folder of <stem>__top.png labels")
     p.add_argument("--pred-masks", default=None, help="folder of predicted L1 masks")
     p.add_argument("--mask-template", default="{stem}.png")
-    p.add_argument("--pass-iou", type=float, default=0.5)
+    p.add_argument("--pass-iou", type=float, default=None, help="default: config evaluation.pass_iou")
     p.add_argument("--out", default="outputs")
     args = p.parse_args(argv)
 
