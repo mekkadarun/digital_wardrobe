@@ -66,14 +66,16 @@ def score_mask(pred: np.ndarray, label: np.ndarray, pass_iou: float = DEFAULT_PA
             "passed": value >= pass_iou}
 
 
-def score_folder(pred_dir: str | Path, labels_dir: str | Path, pass_iou: float = DEFAULT_PASS_IOU) -> list[dict]:
+def score_folder(pred_dir: str | Path, labels_dir: str | Path, pass_iou: float = DEFAULT_PASS_IOU,
+                 category: str | None = None, stems: set[str] | None = None) -> list[dict]:
     """Score every label mask against the prediction with the same name.
-    A label with no prediction counts as a miss (empty prediction, IoU 0), so failures aren't silently skipped."""
+    A label with no prediction counts as a miss (empty prediction, IoU 0), so failures aren't silently skipped.
+    category / stems: only score labels of that category / of those photo stems (e.g. one level's test set)."""
     pred_dir, labels_dir = Path(pred_dir), Path(labels_dir)
     rows = []
     for label_path in sorted(labels_dir.glob("*.png")):
         m = re.match(LABEL_MASK_PATTERN, label_path.name)
-        if not m:
+        if not m or (category and m["category"] != category) or (stems is not None and m["stem"] not in stems):
             continue
         label = load_mask(label_path)
         pred_path = pred_dir / label_path.name
@@ -93,19 +95,40 @@ def summarize(rows: list[dict]) -> dict:
             "mean_recall": mean("recall"), "success_rate": mean("passed")}
 
 
+def test_set_stems(index_csv: str | Path, level: int) -> set[str]:
+    """Photo stems in one level's test set (data/dataset_index.csv from scripts/import_dataset.py)."""
+    import csv
+    with open(index_csv, newline="") as f:
+        return {Path(r["image"]).stem for r in csv.DictReader(f) if r[f"level{level}"] == "1"}
+
+
 def main():
     parser = argparse.ArgumentParser(description="Score predicted masks against hand-labeled masks (IoU).")
     parser.add_argument("pred_dir", help="folder of predicted <photo_stem>__<category>.png masks")
     parser.add_argument("--labels", default="data/labels", help="folder of label masks (default data/labels)")
     parser.add_argument("--pass-iou", type=float, default=DEFAULT_PASS_IOU)
+    parser.add_argument("--category", choices=["top", "bottom", "dress"], help="only score this category")
+    parser.add_argument("--index", help="data/dataset_index.csv: only score photos in --level's test set")
+    parser.add_argument("--level", type=int, choices=[1, 2], default=1)
+    parser.add_argument("--quiet", action="store_true", help="summary only, no per-garment lines")
+    parser.add_argument("--save", help="folder to save per_garment_scores.csv + summary_scores.csv")
     args = parser.parse_args()
 
-    rows = score_folder(args.pred_dir, args.labels, args.pass_iou)
-    for r in rows:
+    stems = test_set_stems(args.index, args.level) if args.index else None
+    rows = score_folder(args.pred_dir, args.labels, args.pass_iou, category=args.category, stems=stems)
+    for r in ([] if args.quiet else rows):
         print(f"{r['photo']:40s} {r['category']:7s} IoU={r['iou']:.3f}  P={r['precision']:.3f}  "
               f"R={r['recall']:.3f}  {'PASS' if r['passed'] else 'FAIL'}{'' if r['predicted'] else '  (no prediction)'}")
     s = summarize(rows)
-    print(f"\n{s['n']} garments | mean IoU {s['mean_iou']} | success rate (IoU >= {args.pass_iou}) {s['success_rate']}")
+    if args.save:
+        from wardrobe.common.io_utils import write_rows
+        write_rows(Path(args.save) / "per_garment_scores.csv", rows,
+                   ("photo", "category", "predicted", "iou", "precision", "recall", "passed"))
+        write_rows(Path(args.save) / "summary_scores.csv", [{**s, "pass_iou": args.pass_iou}],
+                   ("n", "mean_iou", "mean_precision", "mean_recall", "success_rate", "pass_iou"))
+        print(f"saved {Path(args.save) / 'per_garment_scores.csv'} and summary_scores.csv")
+    print(f"\n{s['n']} garments | mean IoU {s['mean_iou']} | precision {s['mean_precision']} | "
+          f"recall {s['mean_recall']} | success rate (IoU >= {args.pass_iou}) {s['success_rate']}")
 
 
 if __name__ == "__main__":
