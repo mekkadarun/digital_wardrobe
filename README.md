@@ -65,9 +65,9 @@ only the JOIN steps need other people's merged files.
 | 1 | Fri 12/4 | `level1/face_detection.py` (Haar cascade) | a few dataset images |
 | 2 | Fri 12/4 | `level1/torso_estimation.py` | `face_box.json` -> `torso_box.json` |
 | 3 | Sat 12/5 | **JOIN** `level1/pipeline.py` + `scripts/run_level1.py` | waits for: face, torso, grabcut, white_balance, refinement, color (all but face/torso are merged) |
-| 4 | Sat 12/5 | `common/visualization.py` | `person.png` + masks, boxes, `keypoints.json` |
+| 4 | Sat 12/5 | `common/visualization.py` (done) | `person.png` + masks, boxes, `keypoints.json` |
 | 5 | Sat 12/5 - Sun 12/6 | `evaluation/metrics_level2.py` | `l2_predictions.csv` + `review_example.csv` + `garment_log_example.csv` |
-| 6 | Mon 12/7 | `evaluation/failure_analysis.py`, final L1 vs L2 table | real outputs |
+| 6 | Mon 12/7 | `evaluation/failure_analysis.py` (Level 1 done), final L1 vs L2 table | real outputs |
 
 ### Avery
 
@@ -210,7 +210,28 @@ xdg-open outputs/level1/cutouts        # browse the cutouts
 - **Precision** low = skin or background leaked into the cutout. **Recall** low = part of the garment is missing.
 - Sort `per_garment_scores.csv` by `iou` to find the worst cases, then look them up in `l1_details.csv`.
 
-### 5. Results so far (375 images)
+### 5. Failure analysis and figures
+
+```bash
+python -m wardrobe.evaluation.failure_analysis      # needs the two --save scoring steps above
+```
+
+Writes `outputs/level1/failure_analysis/`:
+
+| File | What's in it |
+|---|---|
+| `breakdown.csv` | how many images fall in each category below, and their mean IoU |
+| `per_image.csv` | category, IoU, precision, recall, and reference face size for every image |
+| `face_size.csv` | Haar miss rate and pass rate by face size (thirds of the images) |
+| `examples_<category>.jpg` | 4 random images per category: photo + face / torso boxes, mask vs truth, cutout + colors |
+| `best.jpg` | the 4 highest-IoU results |
+| `color_confusion.png` | labeled color vs predicted color (from `color_scores.csv`) |
+
+In the figures, yellow = Haar face, blue = MediaPipe reference face, cyan = torso box, green = predicted mask,
+magenta = true outline. The drawing helpers (`overlay_mask`, `draw_box`, `draw_pose`, `draw_prompts`, `panel`,
+`grid`, `garment_view`) are in `common/visualization.py` for Level 2 figures too.
+
+### 6. Results so far (375 images)
 
 | Set | Images | Mean IoU | Precision | Recall | Pass (IoU >= 0.7) |
 |---|---|---|---|---|---|
@@ -221,6 +242,22 @@ xdg-open outputs/level1/cutouts        # browse the cutouts
 - **Face detection is the bottleneck:** Haar finds no usable face in 62 images (turned heads, sunglasses,
   small faces). When it does find the face, 69% of tops pass.
 - **GrabCut splits some garments:** a white top on a light wall, or a two-color jacket where only one half is kept.
+- **Why images fail** (`failure_analysis`; each image gets one category):
+
+  | Category | Images | Share | Mean IoU |
+  |---|---|---|---|
+  | pass (IoU >= 0.7) | 217 | 58% | 0.83 |
+  | no face found | 62 | 17% | 0 |
+  | wrong face (logo, knee, forehead) | 12 | 3% | 0.18 |
+  | mask too small | 3 | 1% | 0 |
+  | missing parts (half a jacket, a sleeve) | 41 | 11% | 0.53 |
+  | extra background (pants, wall) | 23 | 6% | 0.54 |
+  | borderline (precision and recall >= 0.7) | 13 | 3% | 0.67 |
+  | both low | 4 | 1% | 0.34 |
+
+- **Face size matters:** Haar misses 26% of faces in the smallest third of images (face < 16% of image width)
+  vs 11-12% in the rest. The largest third (close-ups) passes less often (54% vs 72% in the middle third): the
+  torso box runs off the bottom edge in 10 of them (2-3 in the other thirds) and more masks pick up background.
 - **Tuning** (on train-split images only): torso box 3 x 3 -> 5 x 3 face sizes (sleeves were cut off; taller boxes
   pull in the pants), and the face must be in the top 40% of the image (plain "largest face" often picked a hand
   or a fabric pattern).
