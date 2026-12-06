@@ -5,5 +5,5 @@ arun_g01-g04_indoor_03.jpg
 chloe_g03-g05-g09_busy_01.jpg
 chloe_g03_sitting_01.jpg
 avery_g05_busy_02.jpg
-asmita_g04_far_01.jpg
+avery_g04_far_01.jpg
 bad-name.jpg

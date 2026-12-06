@@ -1,5 +1,5 @@
 """Get body keypoints with the MediaPipe Pose Landmarker (Tasks API, one person per photo)."""
-# Owner: Asmita
+# Owner: Avery
 # Level: 2
 # In:   image
 # Out:  Pose, or None if no person found

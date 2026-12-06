@@ -1,33 +1,25 @@
 # Shared settings. Each section is edited by its module owner.
 paths:
   raw_data: data/raw
-  enrollment: data/enrollment
   garment_log: data/garment_log.csv
   models: models
   outputs: outputs
 
 level1:
-  torso_width_faces: 3.0     # Asmita
-  torso_height_faces: 3.0    # Asmita
+  torso_width_faces: 5.0     # Arun: tuned on 48 train-split images (3 -> 5 raised IoU 0.52 -> 0.58)
+  torso_height_faces: 3.0    # Arun: taller boxes pull in the pants (precision drops)
   grabcut_iters: 5           # Avery
   morph_kernel: 5            # Avery
-  white_balance: gray_world  # Avery: none | gray_world
+  white_balance: none        # none | gray_world. Studio photos are already neutral: color top-1 on 58 labeled tops
+                             # none 0.78, gray_world on the non-garment pixels 0.71, on the whole image 0.53
   kmeans_k: 4                # Arun
   color_top_k: 3             # Arun
   color_min_fraction: 0.15   # Arun: smaller clusters are not reported
 
 level2:
-  pose_model: models/pose_landmarker_full.task   # Asmita
+  pose_model: models/pose_landmarker_full.task   # Avery
   sam_model_type: vit_b                          # Avery
   sam_checkpoint: models/sam_vit_b_01ec64.pth    # Avery
-
-level3:
-  face_match_threshold: 0.9        # Asmita
-  hsv_bins: [16, 8, 8]             # Arun
-  lbp_points: 8                    # Arun
-  lbp_radius: 1                    # Arun
-  cluster_distance_threshold: 0.5  # Arun
-  query_match_threshold: 0.5       # Arun
 
 evaluation:
   labels: data/labels

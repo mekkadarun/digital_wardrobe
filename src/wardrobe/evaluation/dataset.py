@@ -65,19 +65,23 @@ def load_filenames(txt_path: PathLike) -> list[str]:
 
 # --------------------------------------- TODO 2: join with garment log
 
-def load_garment_log(path: PathLike) -> dict[str, dict[str, str]]:
-    """Load garment_log.csv as {garment_id: row}, checking every value."""
+def load_garment_log(path: PathLike) -> dict[tuple[str, str], dict[str, str]]:
+    """Load garment_log.csv as {(person, garment_id): row}, checking every value.
+
+    Garment IDs are per person (everyone has a g01), so the key includes the person.
+    """
     rows = io_utils.read_rows(path, GARMENT_LOG_COLUMNS)
-    log: dict[str, dict[str, str]] = {}
+    log: dict[tuple[str, str], dict[str, str]] = {}
     errors = []
     for line, raw in enumerate(rows, start=2):          # line 1 is the header
         row = {k: v.strip() for k, v in raw.items()}
         gid = row["garment_id"]
+        key = (row["person"], gid)
         problems = []
         if not re.fullmatch(r"g\d{2}", gid):
             problems.append(f"bad garment_id '{gid}'")
-        elif gid in log:
-            problems.append(f"duplicate garment_id '{gid}'")
+        elif key in log:
+            problems.append(f"duplicate garment_id '{gid}' for {row['person']}")
         if row["person"] not in PEOPLE:
             problems.append(f"unknown person '{row['person']}'")
         if row["category"] not in CATEGORIES:
@@ -89,7 +93,7 @@ def load_garment_log(path: PathLike) -> dict[str, dict[str, str]]:
         if problems:
             errors.append(f"line {line}: " + "; ".join(problems))
         else:
-            log[gid] = row
+            log[key] = row
     if errors:
         raise ValueError(f"{Path(path).name} has errors:\n  " + "\n  ".join(errors))
     return log
@@ -115,12 +119,13 @@ def build_table(photos: Union[PathLike, Iterable[str]], garment_log_path: PathLi
         except ValueError as e:
             errors.append(str(e))
             continue
-        missing = [g for g in info["garment_ids"] if g not in log]
+        person = info["person"]
+        missing = [g for g in info["garment_ids"] if (person, g) not in log]
         if missing:
-            errors.append(f"{name}: garments not in garment log: {missing}")
+            errors.append(f"{name}: garments not in {person}'s garment log: {missing}")
             continue
         for gid in info["garment_ids"]:
-            g = log[gid]
+            g = log[(person, gid)]
             table.append({
                 "photo": name,
                 "person": info["person"],

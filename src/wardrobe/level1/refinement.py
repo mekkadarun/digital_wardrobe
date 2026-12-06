@@ -10,18 +10,18 @@
 #
 # Rule: the biggest color cluster is always kept (it's the shirt). Other clusters are dropped if they
 # look like skin or are tiny (noise). Patterned shirts keep all their stripe colors.
-# TODO: swap _cleanup() for common.morphology once Avery's version is merged (same steps).
+# Cleanup (open/close, largest blob, fill small holes) is common.morphology.clean_mask (Avery).
 
 from __future__ import annotations
 
 from typing import Optional
 
-import cv2
 import numpy as np
 from skimage.color import deltaE_ciede2000
 from sklearn.cluster import KMeans
 
 from wardrobe.common.color import bgr_to_lab
+from wardrobe.common.morphology import clean_mask
 from wardrobe.common.types import BBox
 
 # Generic skin tones (sRGB), light to dark. Used when no face box is given.
@@ -71,29 +71,8 @@ def remove_skin(image: np.ndarray, mask: np.ndarray, face: Optional[BBox] = None
     return out
 
 
-def _cleanup(mask: np.ndarray, kernel: int = 5, max_hole_fraction: float = 0.05) -> np.ndarray:
-    """Open (remove specks), close (seal cracks), keep the largest blob, fill small holes."""
-    se = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (kernel, kernel))
-    m = cv2.morphologyEx(mask.astype(np.uint8), cv2.MORPH_OPEN, se)
-    m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, se)
-
-    n, lab, stats, _ = cv2.connectedComponentsWithStats(m, connectivity=8)
-    if n <= 1:
-        return np.zeros(mask.shape, bool)
-    m = lab == 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
-
-    # holes = background blobs not touching the border; fill the small ones (logos, specular spots)
-    n, lab, stats, _ = cv2.connectedComponentsWithStats((~m).astype(np.uint8), connectivity=4)
-    h, w = m.shape
-    for i in range(1, n):
-        x, y, bw, bh, area = stats[i]
-        touches_border = x == 0 or y == 0 or x + bw == w or y + bh == h
-        if not touches_border and area <= max_hole_fraction * m.sum():
-            m[lab == i] = True
-    return m
-
 
 def refine_mask(image: np.ndarray, rough_mask: np.ndarray, face: Optional[BBox] = None,
                 k: int = 4, morph_kernel: int = 5) -> np.ndarray:
     """GrabCut mask -> garment mask: remove skin, then morphology cleanup. Returns bool (H, W)."""
-    return _cleanup(remove_skin(image, rough_mask, face=face, k=k), kernel=morph_kernel)
+    return clean_mask(remove_skin(image, rough_mask, face=face, k=k), kernel=morph_kernel)

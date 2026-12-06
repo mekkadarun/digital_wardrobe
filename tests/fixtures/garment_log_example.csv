@@ -1,6 +1,10 @@
 person,garment_id,category,color,color_2,description
 arun,g01,top,red,,red crew-neck T-shirt
 arun,g02,top,navy,,navy polo
+arun,g04,bottom,blue,,blue jeans
+chloe,g01,dress,green,,green summer dress (same ID as arun g01: IDs are per person)
 chloe,g03,top,white,black,white/black striped T-shirt
-asmita,g04,bottom,blue,,blue jeans
+chloe,g05,bottom,black,,black jeans
+chloe,g09,top,gray,,gray cardigan worn over the T-shirt
+avery,g04,bottom,blue,,blue jeans
 avery,g05,bottom,black,,black trousers

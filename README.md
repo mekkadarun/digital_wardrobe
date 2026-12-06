@@ -1,25 +1,29 @@
 # Digital Wardrobe - EECE 5639 (Fall 2026)
 
-Build a clothing catalog from personal photos.
-Arun Mekkad, Asmita Sharma, Avery Liu, Chloe Kessinger
+Extract each garment from a photo of a person and name its category and colors.
+Arun Mekkad, Avery Liu, Chloe Kessinger
+
+- **Level 1:** the T-shirt: face detection -> torso box -> GrabCut -> skin removal -> color.
+- **Level 2:** every garment: pose -> SAM point prompts -> top / bottom / dress -> color.
+- Level 3 (wardrobe across photos) is dropped. See "Changes from the proposal".
 
 ## Setup
 
 ```bash
-python -m venv .venv && source .venv/bin/activate   # Python 3.10-3.12
+python3 -m venv .venv && source .venv/bin/activate  # Python 3.10-3.12
 pip install -r requirements.txt
 pip install -e .
 python scripts/download_models.py                    # SAM + pose model -> models/
+pytest                                               # everything should pass
 ```
 
 ## Schedule
 
 | Dates | Goal | Done when |
 |---|---|---|
-| Tue 11/24 - Fri 11/27 | **Level 1** (Thu 11/26 is Thanksgiving, light day) | L1 runs on all T-shirt photos; IoU, color, and kappa table made. Tag `level1` in git. |
-| Sat 11/28 - Thu 12/3 | **Level 2**, with Level 3 modules built against the test files | L2 runs on all photos; L1 vs L2 comparison done |
-| Fri 12/4 | **Level 3 JOIN** (extra credit; drop it if L2 isn't solid) | wardrobe built for at least one person |
-| Sat 12/5 - Mon 12/7 | run all metrics, failure analysis, slides, rehearsal | slides final |
+| Fri 12/4 - Sat 12/5 | **Level 1 end to end**, dataset imported | `run_level1` runs on the dataset subset; L1 metrics table made |
+| Sat 12/5 - Sun 12/6 | **Level 2 end to end** | `run_level2` runs on the same images; L1 vs L2 table made |
+| Mon 12/7 | failure analysis, figures, slides, rehearsal | slides final |
 | Tue 12/8 | **Presentation** | |
 | by Fri 12/18 | **Report** | |
 
@@ -27,190 +31,255 @@ python scripts/download_models.py                    # SAM + pose model -> model
 
 1. **Contracts first.** [`src/wardrobe/common/types.py`](src/wardrobe/common/types.py) defines every object passed between
    modules (`BBox`, `Pose`, `PointPrompts`, `Garment`, ...), the image/mask/coordinate conventions, the
-   allowed category/color/setting words, and every CSV's columns. Code to these and nothing else.
-   Changing `types.py` needs a PR approved by all four of us.
-2. **Every file has a header:** `Owner`, `Level` (only on files that belong to one level), `In`, `Out`, and `Mock`.
+   allowed category/color words, and every CSV's columns. Code to these and nothing else.
+   Changing `types.py` needs a PR approved by all three of us.
+2. **Every file has a header:** `Owner`, `Level`, `In`, `Out`, and `Mock`.
    `Mock` says which file in [`tests/fixtures/`](tests/fixtures/) lets you build and test it **without waiting for anyone**.
-3. **Only edit files you own.** Need a change in someone else's file? Ask them or open an issue.
-4. **Git:** one branch per module (`asmita/face-detection`), open a PR into `main`, merge after one review.
-   Never commit photos or model weights.
-5. **A module is done** when `tests/test_<module>.py` passes on the test files and one teammate has approved the PR.
+3. **Only edit files you own.** Need a change in someone else's file? Tell them, or open a PR and tag them.
+4. **Git:** one branch per module (`avery/pose`), open a PR into `main`, then merge it. Never commit images or model weights.
+5. **A module is done** when `tests/test_<module>.py` passes and the PR is merged.
+   Tests must not need model weights or the dataset to run (skip them if the file is missing).
 6. **Short text check-in every day:** what you merged, and anything blocking you.
 7. **Pipelines and evaluation talk through CSVs** (`*_COLUMNS` in `types.py`), so metrics can be finished
-   before any pipeline runs. **Integration files** (`level*/pipeline.py`) just connect finished modules.
+   before any pipeline runs.
 
 ## Who owns what
 
-| Level | Asmita | Avery | Arun | Chloe |
-|---|---|---|---|---|
-| **1** | `face_detection`, `torso_estimation`, **`level1/pipeline`**, `run_level1`, `review_tool` | `grabcut_segmentation` | `refinement` | `evaluation/dataset`, `metrics_level1`, real fixture set |
-| **Shared** | `common/visualization` | `common/config`, `common/morphology`, `common/white_balance` | `common/color`, `evaluation/mask_metrics`, `download_models` (done) | `common/io_utils`, `evaluation/labels` |
-| **2** | `pose_estimation`, `prompt_generation` | `sam_segmentation`, **`level2/pipeline`** | `metrics_level2` | `categorization`, `run_level2` |
-| **3** | `failure_analysis` (all levels), `owner_identification` | `representative`, **`level3/pipeline`** | `features`, `clustering`, `query`, `run_level3`, `query_item` | `wardrobe`, `metrics_level3` |
-
-**Bold** = integration (JOIN step).
-
-## Work order (11/24 to 12/8)
-
-Work down your own list from top to bottom.
-
-- **Every normal step** only needs `types.py` and the files in `tests/fixtures/` (the header's `Mock:` line).
-  It never waits for anyone, so the dates are targets, not hand-offs.
-- **JOIN steps** connect other people's finished files. Each JOIN lists what it waits for, and
-  those files are scheduled to be merged before it.
-- **Before `config.py` / `io_utils.py` are merged** (first few hours of day 1), use `cv2.imread` and
-  hard-coded numbers, and switch over later.
-
-**Day 1 for everyone (Tue 11/24):** 30-minute video call to agree on `types.py`, git setup, install
-`requirements.txt`, then start your list. Your **data is due Wed 11/25** too (see "Adding data").
-
-### Asmita
-
-| # | Target | File | Test with |
+| Level | Arun | Avery | Chloe |
 |---|---|---|---|
-| 1 | Tue 11/24 - Wed 11/25 | `level1/face_detection.py` | your own photos |
-| 2 | Wed 11/25 | `level1/torso_estimation.py` | `face_box.json` -> `torso_box.json` |
-| 3 | Wed 11/25 | `common/visualization.py` | `person.png` + `face_box.json`, `keypoints.json`, `prompts_*.json` |
-| 4 | Thu 11/26 | **JOIN** `level1/pipeline.py` | waits for: face_detection, torso, grabcut, white_balance, refinement, color, morphology, config, io_utils |
-| 5 | Thu 11/26 | `scripts/run_level1.py` | your pipeline on `real/` |
-| 6 | Fri 11/27 | `evaluation/review_tool.py` | `cutouts/`, then the real L1 outputs |
-| 7 | Sat 11/28 - Sun 11/29 | `level2/pose_estimation.py` | your own photos |
-| 8 | Mon 11/30 | `level2/prompt_generation.py` | `keypoints.json` -> compare with `prompts_*.json` |
-| 9 | Tue 12/1 | `evaluation/failure_analysis.py` | `review_example.csv` + `sample_filenames.txt` (rerun on real reviews 12/5) |
-| 10 | Wed 12/2 - Thu 12/3 | `level3/owner_identification.py` | team selfies + everyone's photos pooled together |
+| **1** | `face_detection`, `torso_estimation`, `refinement` (done), **`level1/pipeline`**, `run_level1` | `grabcut_segmentation` (done) | `evaluation/dataset` (done), `metrics_level1` (done) |
+| **2** | `metrics_level2` | `pose_estimation`, `prompt_generation`, `sam_segmentation`, **`level2/pipeline`** | `categorization`, `run_level2` |
+| **Shared** | `common/color` (done), `evaluation/mask_metrics` (done), `common/visualization`, `evaluation/failure_analysis`, `download_models` / `download_dataset` / `import_dataset` (done) | `common/config` (done), `common/morphology` (done), `common/white_balance`, `evaluation/review_tool` | `common/io_utils` (done), `evaluation/labels` (done), color tagging |
 
-### Avery
+**Bold** = integration: connects finished modules.
 
-| # | Target | File | Test with |
-|---|---|---|---|
-| 1 | Tue 11/24 (first) | `common/config.py` | `configs/config.yaml` |
-| 2 | Tue 11/24 | `common/morphology.py` | `rough_mask_top.png` |
-| 3 | Wed 11/25 | `level1/grabcut_segmentation.py` | `person.png` + `torso_box.json` + `face_box.json`, compare with `mask_top.png` |
-| 4 | Wed 11/25 | `common/white_balance.py` | `person_tinted.png` |
-| 5 | Thu 11/26 - Fri 11/27 | tune GrabCut + white balance | real T-shirt photos (failures from Asmita's run) |
-| 6 | Sat 11/28 - Mon 11/30 | `level2/sam_segmentation.py` | `person.png` + `prompts_*.json` (SAM weights: `python scripts/download_models.py --only sam`) |
-| 7 | Tue 12/1 | **JOIN** `level2/pipeline.py` | waits for: pose, prompts, SAM, categorization, morphology, white_balance, color |
-| 8 | Wed 12/2 | fix L2 failures | Chloe's `run_level2` outputs on real photos |
-| 9 | Thu 12/3 | `level3/representative.py` | `cutouts/` grouped by `cutouts.csv` |
-| 10 | Fri 12/4 (if L2 is solid) | **JOIN** `level3/pipeline.py` | waits for: owner ID, L2 pipeline, features, clustering, representative, wardrobe |
+## Work order (12/4 to 12/8)
+
+Work down your own list from top to bottom. Every step tests against `tests/fixtures/`, so nobody waits on anyone;
+only the JOIN steps need other people's merged files.
 
 ### Arun
 
-| # | Target | File | Test with |
+| # | Target | Task | Test with |
 |---|---|---|---|
-| 1 | Tue 11/24 - Wed 11/25 | `common/color.py` | `person.png` + masks, `cutouts/g03_*` (striped), `person_tinted.png` |
-| 2 | Wed 11/25 | `level1/refinement.py` | `person.png` + `rough_mask_top.png` -> `mask_top.png` |
-| 3 | Thu 11/26 | `evaluation/mask_metrics.py` | `mask_top.png` vs `rough_mask_top.png` |
-| 4 | Fri 11/27 | tune color names | real T-shirt photos vs `garment_log.csv` |
-| 5 | Sat 11/28 - Sun 11/29 | `evaluation/metrics_level2.py` | `l2_predictions.csv` + `review_example.csv` + `garment_log_example.csv` |
-| 6 | Mon 11/30 - Tue 12/1 | `level3/features.py` | `cutouts/` |
-| 7 | Tue 12/1 - Wed 12/2 | `level3/clustering.py` | `cutouts/` + `cutouts.csv` (expect 6 clusters) |
-| 8 | Thu 12/3 | run L2 metrics, make the L1 vs L2 table | real L2 outputs + labels |
-| 9 | Thu 12/3 - Fri 12/4 | `level3/query.py` | hold one cutout out and query it |
-| 10 | Fri 12/4 | `scripts/run_level3.py`, `scripts/query_item.py` | `cutouts/` (call your own modules until the L3 pipeline is ready) |
+| 1 | Fri 12/4 | `level1/face_detection.py` (Haar cascade) | a few dataset images |
+| 2 | Fri 12/4 | `level1/torso_estimation.py` | `face_box.json` -> `torso_box.json` |
+| 3 | Sat 12/5 | **JOIN** `level1/pipeline.py` + `scripts/run_level1.py` | waits for: face, torso, grabcut, white_balance, refinement, color (all but face/torso are merged) |
+| 4 | Sat 12/5 | `common/visualization.py` (done) | `person.png` + masks, boxes, `keypoints.json` |
+| 5 | Sat 12/5 - Sun 12/6 | `evaluation/metrics_level2.py` | `l2_predictions.csv` + `review_example.csv` + `garment_log_example.csv` |
+| 6 | Mon 12/7 | `evaluation/failure_analysis.py` (Level 1 done), final L1 vs L2 table | real outputs |
+
+### Avery
+
+| # | Target | Task | Test with |
+|---|---|---|---|
+| 1 | Fri 12/4 | merge `white_balance`; fix `test_sam_segmentation.py` (real test function, skip if no checkpoint) | `person_tinted.png`, `prompts_*.json` |
+| 2 | Fri 12/4 - Sat 12/5 | `level2/pose_estimation.py` (MediaPipe Pose Landmarker) | a few dataset images |
+| 3 | Sat 12/5 | `level2/prompt_generation.py` | `keypoints.json` -> compare with `prompts_*.json` |
+| 4 | Sun 12/6 | **JOIN** `level2/pipeline.py` | waits for: pose, prompts, SAM, categorization, morphology, white_balance, color |
+| 5 | Mon 12/7 | `evaluation/review_tool.py` (pass/fail review for kappa) | `cutouts/`, then the L1/L2 outputs |
+| 6 | Mon 12/7 | fix L2 failures | Chloe's `run_level2` outputs |
 
 ### Chloe
 
-| # | Target | File | Test with |
+| # | Target | Task | Test with |
 |---|---|---|---|
-| 1 | Tue 11/24 (first) | `common/io_utils.py` | any fixture image / mask / CSV |
-| 2 | Tue 11/24 - Wed 11/25 | real fixture set in `tests/fixtures/real/` | see `tests/fixtures/real/README.md` |
-| 3 | Wed 11/25 | `evaluation/dataset.py` | `sample_filenames.txt` + `garment_log_example.csv` |
-| 4 | Wed 11/25 | `evaluation/labels.py` | your labeled real photo |
-| 5 | Thu 11/26 | `evaluation/metrics_level1.py` | `l1_predictions.csv` + `review_example.csv` + `mask_*.png` |
-| 6 | Fri 11/27 | run L1 metrics, make the L1 results table | real L1 outputs + labels |
-| 7 | Sat 11/28 - Sun 11/29 | `level2/categorization.py` | `mask_top/bottom/dress.png` + `keypoints.json` |
-| 8 | Wed 12/2 | `scripts/run_level2.py` | Avery's L2 pipeline on `real/`, then all photos |
-| 9 | Thu 12/3 | `level3/wardrobe.py` | entries built by hand from `cutouts.csv` |
-| 10 | Fri 12/4 | `evaluation/metrics_level3.py` | `owner_predictions.csv` + `cluster_assignments.csv` |
+| 1 | Fri 12/4 - Sat 12/5 | tag colors in `data/color_labels.csv`; make `metrics_level1` read ground truth from `dataset_index.csv` + `color_labels.csv` (instead of file names + garment log) | `data/` after `import_dataset.py` (see "Data") |
+| 2 | Sat 12/5 | `level2/categorization.py` | `mask_top/bottom/dress.png` + `keypoints.json` |
+| 3 | Sat 12/5 | run L1 metrics, make the L1 results table | Arun's `run_level1` outputs |
+| 4 | Sun 12/6 | `scripts/run_level2.py` | Avery's L2 pipeline on the dataset subset |
 
-## Adding data
+## Data
 
-### Deadlines
+We use a **public dataset** instead of shooting and labeling our own photos:
+[Eye_And_600_Combine_Dataset v2](https://universe.roboflow.com/naeem-khan/eye_and_600_combine_dataset/dataset/2)
+(Roboflow Universe, **CC BY 4.0**, cite it in the slides and report). 785 photos of people, pixel-level polygon labels
+for shirt / jacket / pants / dress. The ground truth is drawn by someone else, so it's more objective (TA feedback #1).
 
-| By | What |
-|---|---|
-| Wed 11/25 | garment log, T-shirt photos (2-3 T-shirts x 5 settings), 5 labeled photos (Level 1) |
-| Sun 11/29 | the rest of the outfit photos (about 10 garments x 5-8 settings) (Level 2), enrollment selfie (Level 3) |
+```bash
+export ROBOFLOW_API_KEY=...          # your own free key: app.roboflow.com -> Settings -> API Keys (never commit it)
+python scripts/download_dataset.py   # -> data/roboflow/ (52 MB)
+python scripts/import_dataset.py     # -> data/raw/, data/labels/, data/dataset_index.csv, data/color_labels.csv
+```
 
-### Do we need to label images?
-
-**Almost none.** The ground truth comes from the file name and the garment log, both written when the photo is taken:
-
-| What we need to know | Where it comes from | Labeling? |
-|---|---|---|
-| which garments are in the photo, plus their category and color | file name + `garment_log.csv` | no |
-| setting (for failure analysis) | file name | no |
-| **exact garment outline (IoU metric)** | **hand-drawn masks** | **yes: 5 photos per person (~10 min each, under an hour total)** |
-| same garment across photos (L3 clustering) | garment ID in the file name | no |
-| whose photo it is (L3 owner ID) | person in the file name | no |
-
-### Steps (each person, for your own photos)
-
-1. **Log your garments before shooting.** Pick about 10 garments: at least 2-3 T-shirts for L1, the rest a mix of
-   tops, bottoms, and a dress if you have one. Include one patterned item and one pair of similar dark colors
-   (navy vs black). Give each one an ID `g01`-`g10` (IDs are per person) and add a row to `data/garment_log.csv`.
-   Use only the words in `types.py` (`CATEGORIES`, `COLOR_NAMES`). Fill in `color_2` only for patterned items.
-
-   ```csv
-   person,garment_id,category,color,color_2,description
-   arun,g01,top,red,,red crew-neck T-shirt
-   arun,g03,top,white,black,striped long-sleeve
-   ```
-
-2. **Shoot.** T-shirts first (wear them with pants, so the same photos work for L2). Each garment in 5-8 different
-   `SETTINGS` (indoor, outdoor, dim, busy, sitting, turned, far).
-   - Use portrait orientation. Get at least head to knees in the frame, face visible, one person, nothing covering the garment.
-   - Hold a sheet of white paper in a couple of photos (for checking white balance).
-   - iPhone: set Camera -> Formats -> **Most Compatible** so photos are JPG, not HEIC.
-3. **Name each photo** `<person>_<garments>_<setting>_<NN>.jpg`, listing **every visible garment** joined by `-`:
-   `arun_g01-g04_indoor_01.jpg` (T-shirt g01 + jeans g04), `chloe_g07_outdoor_02.jpg` (dress g07).
-   `evaluation/dataset.py` rejects names that don't match.
-4. **Resize** to a long side of 1280 px, and save with the rotation applied, so masks line up with the image.
-5. **Label 5 photos** (see below).
-6. **Upload** the photos to the shared drive folder, which mirrors `data/` (`raw/`, `labels/`, `enrollment/`).
-   Everyone downloads it into their own `data/`. Photos never go in git. **Commit only** `garment_log.csv` (add your own rows only).
-7. **Enrollment selfie (Level 3, by Sun 11/29):** one clear, front-facing selfie -> `data/enrollment/<person>.jpg`.
-   Don't reuse it in `raw/`.
-
-All photos are **individual** (one person each, no group photos), so nobody needs to meet in person.
-For Level 3, everyone's photos are pooled into one folder, like a camera roll that includes other people.
-Owner ID has to keep only the owner's photos before the wardrobe is built.
-
-### Labeling the 5 photos (the only manual labeling)
-
-- **Which photos:** 5 of your T-shirt + pants photos, each in a **different** setting. The same photos are used
-  for L1 (top) and L2 (top + bottom).
-- **Tool:** [makesense.ai](https://www.makesense.ai). It runs in the browser and the photos stay on your laptop.
-  Choose Object Detection -> Polygon, with labels `top`, `bottom`, `dress`.
-- **How:** draw one polygon around **each visible garment**, following its edge.
-  - Include sleeves and collar.
-  - Exclude skin, hair, hands, and bags. If an arm crosses the shirt, leave the arm out.
-- **Export** as COCO JSON -> `data/labels/raw/<person>.json`. Then run `evaluation/labels.py` to make
-  `data/labels/<photo_stem>__<category>.png`. Upload both to the shared drive.
-- Chloe spot-checks the labels by overlaying them on the photos (`common/visualization`).
+- **Classes:** shirt + jacket -> `top`, pants -> `bottom`, dress -> `dress`.
+- **Masks:** `data/labels/<image_stem>__<category>.png` (0/255), the names `mask_metrics` and `metrics_level1` read.
+- **Test sets** (`data/dataset_index.csv`): faces are counted with MediaPipe, not our Haar detector, so a Haar miss
+  counts as a Level 1 failure instead of silently dropping the image.
+  - Level 1: exactly one face, a labeled top, no dress (375 images)
+  - Level 2: exactly one face (495 images)
+  - The index also stores MediaPipe's face box, a reference for checking `face_detection`.
+- **Colors** aren't in the dataset. `data/color_labels.csv` has hand-checked colors (`COLOR_NAMES` only) for
+  80 garments, one per image: 64 are Level 1 tops (4-6 per color), the rest dresses and bottoms for Level 2.
+  Shades whose name is debatable (salmon, turquoise, maroon, cream, olive) were left out on purpose.
+- **Limits** (say these in the report): studio / store photos (clean backgrounds, good light), so harder settings
+  (dim, busy, sitting) are rare; only some garments per image are labeled, so we score labeled garments only.
+- `dataset_index.csv` and `color_labels.csv` are committed (text only). Images, masks, and the download stay out of git.
 
 ## Evaluation (addresses TA feedback #1: pass/fail is subjective)
 
-- **Main metric: IoU against hand-labeled masks** on the labeled subset (~20 photos, ~35 garments).
-  A garment counts as extracted when IoU >= 0.7 (`evaluation.pass_iou`). Report mean IoU too.
-- **Full dataset: pass/fail review** with a written rubric, done by **two reviewers who don't see each
-  other's answers**. Report Cohen's kappa so the agreement is measured, not assumed.
+- **Main metric: IoU against the dataset's masks.** A garment counts as extracted when IoU >= 0.7
+  (`evaluation.pass_iou`). Report mean IoU, precision, and recall too (`evaluation/mask_metrics.py`).
+- **Pass/fail review** on a sample, with a written rubric, by **two reviewers who don't see each other's answers**.
+  Report Cohen's kappa so the agreement is measured, not assumed.
   - Pass = the whole garment is in the cutout; less than about 10% of the cutout is skin, background, or another garment; no large holes.
   - Fail = a missing sleeve or leg, two garments merged, the wrong garment, or a large part of the background included.
-- Report the IoU of Level 1 vs Level 2 on the same T-shirt photos.
+- Report the IoU of Level 1 vs Level 2 on the same images.
 
 ## Color (addresses TA feedback #2)
 
-- **White balance first** (`common/white_balance`, gray-world). Report color accuracy with and without it.
+- **White balance** (`common/white_balance`, gray-world) was measured, not assumed: on this studio-lit dataset it
+  lowers color accuracy, so the default is `none` (see "Results so far" under Running Level 1). When turned on,
+  the cast is estimated from the non-garment pixels, because a garment filling the frame looks like a color cast.
 - **Fixed color names:** each CIELAB k-means centroid maps to the nearest of the 13 `COLOR_NAMES` (CIEDE2000).
-- **Top 1-3 colors** per garment (`Garment.colors`). This covers patterned garments; the log has `color_2`.
-- Metrics: top-1 accuracy, top-3 hit rate, and `color_2` recall for patterned items.
+- **Top 1-3 colors** per garment (`Garment.colors`). This covers patterned garments.
+- Metrics: top-1 accuracy, top-3 hit rate, and second-color recall for patterned items.
 
 ## Changes from the proposal (mention these in the report)
 
-- **No group photos.** The team works remotely, so every photo has one person. Owner ID is tested on all four
-  people's photos pooled together (the owner's photos vs everyone else's). Body selection (matching a face to a
-  skeleton in group photos) is dropped.
-- **Objective segmentation metric** (TA feedback): IoU on hand-labeled masks, plus pass/fail from two reviewers with Cohen's kappa.
+- **Level 3 dropped** (owner identification, wardrobe clustering, new-item query). The team went from four
+  members to three, so we focused on doing Levels 1 and 2 well.
+- **Public dataset instead of our own photos.** Larger test set with independent pixel-level ground truth.
+- **Objective segmentation metric** (TA feedback): IoU on labeled masks, plus pass/fail from two reviewers with Cohen's kappa.
 - **Color** (TA feedback): white balance, a fixed list of color names (CIEDE2000), and the top 1-3 colors per garment.
+
+## Running Level 1
+
+Level 1 finds the T-shirt from the face: **Haar face -> torso box (5 x 3 face sizes) -> GrabCut -> skin removal +
+mask cleanup -> white balance -> color names.**
+
+### 1. One-time setup
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt && pip install -e .
+export ROBOFLOW_API_KEY=...            # your own key: app.roboflow.com -> Settings -> API Keys
+python scripts/download_dataset.py     # -> data/roboflow/
+python scripts/import_dataset.py       # -> data/raw/, data/labels/, data/dataset_index.csv
+```
+
+### 2. Run it
+
+```bash
+python scripts/run_level1.py                      # Level 1 test set (375 images), ~10 min on 14 workers
+python scripts/run_level1.py --limit 20           # quick try
+python scripts/run_level1.py --input data/raw/rf_train_0005.jpg   # one image
+python scripts/run_level1.py --white-balance gray_world --output outputs/level1_gw   # color with white balance (TA #2)
+```
+
+`--workers N` sets the number of parallel processes (default: CPU count - 2). Settings live in
+`configs/config.yaml` (`level1:` section).
+
+### 3. Score it
+
+```bash
+python -m wardrobe.evaluation.mask_metrics outputs/level1/masks --category top \
+    --index data/dataset_index.csv --level 1 --quiet --save outputs/level1
+```
+
+This scores every image in the Level 1 test set; an image with no prediction counts as IoU 0. Score only after a
+full run (after `--limit 20`, the other 355 images count as misses).
+
+```bash
+python -m wardrobe.evaluation.color_accuracy outputs/level1/l1_predictions.csv --save
+```
+
+Color accuracy against `data/color_labels.csv`, on the labeled tops the pipeline found: top-1 (the main color is
+right), top-3 (it is anywhere in the 1-3 predicted colors), color_2 recall (two-color garments), and a per-color
+table showing what each color was called when wrong.
+
+### 4. See the results
+
+Everything is in `outputs/level1/` (not in git):
+
+| File | What's in it |
+|---|---|
+| `cutouts/<image>.png` | the extracted garment on white (compare with `data/raw/<image>.jpg`) |
+| `masks/<image>__top.png` | the predicted mask (white = garment); the true one is `data/labels/<image>__top.png` |
+| `l1_predictions.csv` | per image: garment found (1/0) and its top 1-3 color names |
+| `l1_details.csv` | per image: the step that failed (`face` / `torso` / `mask` / blank), face and torso boxes, seconds |
+| `per_garment_scores.csv` | per image: IoU, precision, recall, passed (IoU >= 0.7) |
+| `summary_scores.csv` | the mean scores for the whole set |
+| `color_scores.csv` | per labeled top: true color(s), predicted colors, top-1 / top-3 hit |
+| `color_by_color.csv` | per color: how many labeled, top-1 / top-3 hits, what it was called when wrong |
+
+```bash
+xdg-open outputs/level1/cutouts        # browse the cutouts
+```
+
+- **Precision** low = skin or background leaked into the cutout. **Recall** low = part of the garment is missing.
+- Sort `per_garment_scores.csv` by `iou` to find the worst cases, then look them up in `l1_details.csv`.
+
+### 5. Failure analysis and figures
+
+```bash
+python -m wardrobe.evaluation.failure_analysis      # needs the two --save scoring steps above
+```
+
+Writes `outputs/level1/failure_analysis/`:
+
+| File | What's in it |
+|---|---|
+| `breakdown.csv` | how many images fall in each category below, and their mean IoU |
+| `per_image.csv` | category, IoU, precision, recall, and reference face size for every image |
+| `face_size.csv` | Haar miss rate and pass rate by face size (thirds of the images) |
+| `examples_<category>.jpg` | 4 random images per category: photo + face / torso boxes, mask vs truth, cutout + colors |
+| `best.jpg` | the 4 highest-IoU results |
+| `color_confusion.png` | labeled color vs predicted color (from `color_scores.csv`) |
+
+In the figures, yellow = Haar face, blue = MediaPipe reference face, cyan = torso box, green = predicted mask,
+magenta = true outline. The drawing helpers (`overlay_mask`, `draw_box`, `draw_pose`, `draw_prompts`, `panel`,
+`grid`, `garment_view`) are in `common/visualization.py` for Level 2 figures too.
+
+### 6. Results so far (375 images)
+
+| Set | Images | Mean IoU | Precision | Recall | Pass (IoU >= 0.7) |
+|---|---|---|---|---|---|
+| all | 375 | 0.606 | 0.74 | 0.65 | 58% |
+| valid split (never tuned on) | 62 | 0.615 | 0.72 | 0.68 | 61% |
+| face found | 313 | 0.726 | 0.89 | 0.78 | 69% |
+
+- **Face detection is the bottleneck:** Haar finds no usable face in 62 images (turned heads, sunglasses,
+  small faces). When it does find the face, 69% of tops pass.
+- **GrabCut splits some garments:** a white top on a light wall, or a two-color jacket where only one half is kept.
+- **Why images fail** (`failure_analysis`; each image gets one category):
+
+  | Category | Images | Share | Mean IoU |
+  |---|---|---|---|
+  | pass (IoU >= 0.7) | 217 | 58% | 0.83 |
+  | no face found | 62 | 17% | 0 |
+  | wrong face (logo, knee, forehead) | 12 | 3% | 0.18 |
+  | mask too small | 3 | 1% | 0 |
+  | missing parts (half a jacket, a sleeve) | 41 | 11% | 0.53 |
+  | extra background (pants, wall) | 23 | 6% | 0.54 |
+  | borderline (precision and recall >= 0.7) | 13 | 3% | 0.67 |
+  | both low | 4 | 1% | 0.34 |
+
+- **Face size matters:** Haar misses 26% of faces in the smallest third of images (face < 16% of image width)
+  vs 11-12% in the rest. The largest third (close-ups) passes less often (54% vs 72% in the middle third): the
+  torso box runs off the bottom edge in 10 of them (2-3 in the other thirds) and more masks pick up background.
+- **Tuning** (on train-split images only): torso box 3 x 3 -> 5 x 3 face sizes (sleeves were cut off; taller boxes
+  pull in the pants), and the face must be in the top 40% of the image (plain "largest face" often picked a hand
+  or a fabric pattern).
+
+**Color** (58 labeled tops the pipeline found, out of 64):
+
+| White balance | Top-1 | Top-3 | Color_2 recall (12 two-color) |
+|---|---|---|---|
+| none (default) | 0.78 | 0.90 | 0.58 |
+| gray-world, cast from non-garment pixels | 0.71 | 0.79 | 0.58 |
+| gray-world, cast from whole image | 0.53 | 0.71 | 0.58 |
+
+- **Gray-world hurts here:** the photos are studio-lit and already neutral, and a garment that fills the frame
+  looks like a color cast, so whole-image gray-world turned 5 of 6 green tops "gray". Estimating the cast from
+  the non-garment pixels fixes most of that, but skin in those pixels still pushes purple toward blue.
+- **Always right:** black, white, gray, red. **Weakest:** orange (called red or beige), pink (called white or
+  gray when pale), brown (dark brown called black). Each color has only 4-6 tops, so one miss is ~20% of a color.
+- Secondary colors can change between runs (a cluster near the 15% cutoff), so top-3 varies by about +-0.02.
+
+### Tests
+
+```bash
+pytest                                 # all modules, synthetic fixtures (no dataset or weights needed)
+pytest tests/test_level1_pipeline.py   # Level 1 end to end on the fixture photo
+```
