@@ -18,5 +18,3 @@
 **Two kinds of fixtures:**
 - **Synthetic (this folder):** exact known answers (the shirt *is* red, the dress *is* a dress), made-up
   edge cases, fast unit tests. Doesn't trigger Haar or MediaPipe.
-- **Real (`real/`):** one image from the public dataset shared by everybody, for anything that needs a real face,
-  body, or lighting. See `real/README.md`.

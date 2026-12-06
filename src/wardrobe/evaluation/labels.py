@@ -2,7 +2,7 @@
 # Owner: Chloe
 # In:   data/labels/raw/<person>.json
 # Out:  data/labels/<photo_stem>__<category>.png
-# Mock: tests/fixtures/real/ (once the real photo is labeled)
+# Mock: tests/fixtures/mask_*.png
 #
 # makesense.ai label names must be exactly "top", "bottom", "dress".
 # Several polygons with the same category on one photo (e.g. a top split by

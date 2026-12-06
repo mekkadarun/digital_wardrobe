@@ -8,7 +8,6 @@ import pytest
 
 from wardrobe.common.io_utils import load_image
 from wardrobe.common.types import BBox
-from wardrobe.common.types import BBox
 from wardrobe.level1.face_detection import detect_face, detect_faces, pick_face
 
 ROOT = Path(__file__).resolve().parents[1]
