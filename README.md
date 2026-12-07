@@ -283,3 +283,27 @@ magenta = true outline. The drawing helpers (`overlay_mask`, `draw_box`, `draw_p
 pytest                                 # all modules, synthetic fixtures (no dataset or weights needed)
 pytest tests/test_level1_pipeline.py   # Level 1 end to end on the fixture photo
 ```
+
+## Scoring Level 2
+
+After `scripts/run_level2.py` has written `outputs/level2/` (`masks/<image>__<i>_<category>.png` +
+`l2_predictions.csv`):
+
+```bash
+python -m wardrobe.evaluation.metrics_level2 outputs/level2 --save
+python -m wardrobe.evaluation.metrics_level2 outputs/level2 --only-predicted   # after a --limit run
+```
+
+- **Segmentation:** each labeled garment is matched to one predicted mask by IoU (one-to-one, whatever category
+  was predicted), then scored like Level 1: IoU, precision, recall, pass at IoU >= 0.7. A garment with no match
+  counts as IoU 0.
+- **Category accuracy:** over garments that were found (IoU >= 0.5), so "pants segmented well but called a dress"
+  is a category error, not a mask error. Printed with a top / bottom / dress confusion table.
+- **Extra garments** (predicted, no label) are reported but not counted as errors: the dataset labels only
+  some garments per image.
+- **Color:** same scoring as Level 1, on the matched garment's colors.
+- **Level 1 vs Level 2:** IoU and pass rate on the tops of the images in both test sets (needs
+  `outputs/level1/per_garment_scores.csv` from the Level 1 scoring step).
+
+With `--save`, the tables are written to the run folder as `l2_summary.csv`, `l2_garment_scores.csv`,
+`l2_category_confusion.csv`, `l2_color_scores.csv` and `l2_vs_l1.csv`.
