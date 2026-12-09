@@ -284,26 +284,81 @@ pytest                                 # all modules, synthetic fixtures (no dat
 pytest tests/test_level1_pipeline.py   # Level 1 end to end on the fixture photo
 ```
 
-## Scoring Level 2
+## Running Level 2
 
-After `scripts/run_level2.py` has written `outputs/level2/` (`masks/<image>__<i>_<category>.png` +
-`l2_predictions.csv`):
+Level 2 finds every garment, not just the T-shirt: **MediaPipe pose -> point prompts (upper body, lower body) ->
+SAM -> mask cleanup -> top / bottom / dress -> white balance -> color names.** One cutout per garment.
+
+### 1. One-time setup
+
+Same as Level 1 (venv, `pip install`, dataset import), plus the model weights:
+
+```bash
+python scripts/download_models.py      # -> models/pose_landmarker_full.task (~9 MB), models/sam_vit_b_01ec64.pth (~375 MB)
+```
+
+Model paths and the SAM size are in `configs/config.yaml` (`level2:` section). Color settings and white balance are
+shared with Level 1 unless `level2:` overrides them.
+
+### 2. Run it
+
+```bash
+python scripts/run_level2.py --input data/raw/rf_train_0005.jpg    # one image
+python scripts/run_level2.py --input data/raw --output outputs/level2   # a folder (every photo in it)
+python -m wardrobe.level2.pipeline data/raw/rf_train_0005.jpg outputs/level2_try   # quick look, one image
+```
+
+- `--stop-on-error` crashes on the first failing photo instead of skipping it (skipped photos go in `l2_failures.txt`).
+- `run_level2.py` runs **every photo in the folder**. It does not filter to the Level 2 test set or take `--limit`, so
+  to try a few images, point `--input` at a small folder or a single file. Photos outside the test set are ignored
+  by the metrics.
+- SAM on CPU is slow. Expect much longer per image than Level 1.
+
+### 3. Score it
 
 ```bash
 python -m wardrobe.evaluation.metrics_level2 outputs/level2 --save
-python -m wardrobe.evaluation.metrics_level2 outputs/level2 --only-predicted   # after a --limit run
+python -m wardrobe.evaluation.metrics_level2 outputs/level2 --only-predicted   # after a partial run
 ```
+
+Scores every labeled garment of the Level 2 test set (495 images). An image with no prediction counts as IoU 0, so
+only score a full run, or use `--only-predicted` for a partial one.
 
 - **Segmentation:** each labeled garment is matched to one predicted mask by IoU (one-to-one, whatever category
   was predicted), then scored like Level 1: IoU, precision, recall, pass at IoU >= 0.7. A garment with no match
-  counts as IoU 0.
+  counts as IoU 0. Reported per category (top / bottom / dress), along with the found rate (IoU >= 0.5).
 - **Category accuracy:** over garments that were found (IoU >= 0.5), so "pants segmented well but called a dress"
-  is a category error, not a mask error. Printed with a top / bottom / dress confusion table.
+  is a category error, not a mask error. Printed with a top / bottom / dress confusion table
+  (rows = labeled, columns = predicted).
 - **Extra garments** (predicted, no label) are reported but not counted as errors: the dataset labels only
   some garments per image.
-- **Color:** same scoring as Level 1, on the matched garment's colors.
-- **Level 1 vs Level 2:** IoU and pass rate on the tops of the images in both test sets (needs
-  `outputs/level1/per_garment_scores.csv` from the Level 1 scoring step).
+- **Color:** same scoring as Level 1 (top-1 / top-3), on the matched garment's colors.
+- **Level 1 vs Level 2:** IoU and pass rate on the tops of the images in both test sets. Needs
+  `outputs/level1/per_garment_scores.csv` from the Level 1 scoring step; the table is skipped if it is missing.
 
-With `--save`, the tables are written to the run folder as `l2_summary.csv`, `l2_garment_scores.csv`,
-`l2_category_confusion.csv`, `l2_color_scores.csv` and `l2_vs_l1.csv`.
+With `--save`, the tables are written to the run folder (see the file table below).
+
+### 4. See the results
+
+Everything is in `outputs/level2/` (not in git):
+
+| File | What's in it |
+|---|---|
+| `cutouts/<image>__<i>_<category>.png` | the extracted garment on white, one per garment found |
+| `masks/<image>__<i>_<category>.png` | the predicted mask (white = garment); the true one is `data/labels/<image>__<category>.png` |
+| `l2_predictions.csv` | per garment: photo, garment index, category, top 1-3 color names |
+| `l2_failures.txt` | photos the pipeline crashed on |
+| `l2_garment_scores.csv` | (with `--save`) per labeled garment: IoU, precision, recall, passed, found, category correct |
+| `l2_summary.csv`, `l2_category_confusion.csv` | (with `--save`) the per-category table and the confusion matrix |
+| `l2_color_scores.csv` | (with `--save`) per labeled garment: true color(s), predicted colors, top-1 / top-3 hit |
+| `l2_vs_l1.csv` | (with `--save`) the Level 1 vs Level 2 comparison |
+
+### Known limits
+
+- **Categories come from where the mask sits relative to the hips** (image y only), so the person should be roughly
+  upright. Sitting or lying photos can be labeled wrong.
+- If the pose can't be used (shoulders hidden), the pipeline falls back to labeling by prompt region
+  (upper -> top, lower -> bottom), so such a photo is kept but a dress can't be recognized.
+- SAM's upper and lower prompts often return the same dress; overlapping dresses are merged, and tops or bottoms
+  inside a dress are dropped.
+- Masks under 0.5% of the photo are treated as noise and discarded.
