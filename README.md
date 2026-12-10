@@ -353,6 +353,72 @@ Everything is in `outputs/level2/` (not in git):
 | `l2_color_scores.csv` | (with `--save`) per labeled garment: true color(s), predicted colors, top-1 / top-3 hit |
 | `l2_vs_l1.csv` | (with `--save`) the Level 1 vs Level 2 comparison |
 
+### 5. Results so far (495 images, 595 labeled garments)
+
+| Category | Garments | Mean IoU | Precision | Recall | Pass (IoU >= 0.7) | Found (IoU >= 0.5) | Category accuracy |
+|---|---|---|---|---|---|---|---|
+| top | 375 | 0.839 | 0.914 | 0.895 | 82.4% | 92.0% | 95.1% |
+| bottom | 106 | 0.662 | 0.726 | 0.698 | 63.2% | 74.5% | 92.4% |
+| dress | 114 | 0.752 | 0.876 | 0.865 | 69.3% | 92.1% | 80.0% |
+| all | 595 | 0.790 | 0.873 | 0.854 | 76.5% | 88.9% | 91.7% |
+
+Category confusion on found garments (rows = labeled, columns = predicted):
+
+| | top | bottom | dress |
+|---|---|---|---|
+| top | 328 | 0 | 17 |
+| bottom | 0 | 73 | 6 |
+| dress | 13 | 8 | 84 |
+
+**Level 1 vs Level 2 on the same 375 tops:**
+
+| | Mean IoU | Precision | Recall | Pass (IoU >= 0.7) |
+|---|---|---|---|---|
+| Level 1 | 0.606 | 0.74 | 0.65 | 58% |
+| Level 2 | 0.839 | 0.914 | 0.895 | 82.4% |
+
+In a separate image-by-image comparison against a fresh Level 1 run (mean IoU 0.604, within 0.002 of the table),
+Level 2 had the higher IoU (by more than 0.05) on 260 of the 375 tops and the lower on 59. The other 56 were
+within 0.05. Precision and recall both improve, so Level 2 leaks less skin and background into the cutout and also loses
+less of the garment.
+
+- **Tops work best:** 82.4% pass, and 92.0% are found.
+- **Bottoms are the weakest segmentation:** only 74.5% are found and 63.2% pass (mean IoU 0.662). The ones that
+  are found are labeled correctly 92.4% of the time.
+- **Dresses are found about as often as tops (92.1%) but are the hardest to label:** category accuracy is 80.0%.
+  Of 105 found dresses, 13 were called a top and 8 a bottom.
+- **Tops are never called bottoms, and bottoms are never called tops.** Every top error is a top called a dress
+  (17 of 345), and every bottom error is a bottom called a dress (6 of 79).
+- **114 extra predicted garments** matched no label. These are not counted as errors, because the dataset labels
+  only some garments in each image.
+- Why bottoms are missed more often has not been investigated yet.
+
+**Color** (71 labeled garments found, of the 80 in `color_labels.csv`):
+
+| Top-1 | Top-3 | Color_2 recall (13 two-color garments) |
+|---|---|---|
+| 0.789 | 0.887 | 0.308 |
+
+Colors with at least one wrong call in the run (colors not listed had no errors or are not in the output we
+recorded):
+
+| Color | Right | Wrong ones called |
+|---|---|---|
+| orange | 2/5 | red x2, yellow x1 |
+| green | 4/5 | white x1 |
+| blue | 6/7 | navy x1 |
+| navy | 4/6 | black x1, gray x1 |
+| purple | 3/5 | gray x1, blue x1 |
+| pink | 4/6 | white x2 |
+| brown | 2/5 | black x2, gray x1 |
+| beige | 4/5 | brown x1 |
+
+- Top-1 and top-3 are close to Level 1's on tops (0.78 and 0.90), but this set also includes bottoms and dresses
+  and has 71 garments instead of 58, so they are not directly comparable.
+- **Second-color recall is low (0.308, n=13).** With so few two-color garments, a single garment moves it by about
+  8 points.
+- Each color has only 5-7 labeled garments, so one miss moves a color's score by 15-20%.
+
 ### Known limits
 
 - **Categories come from where the mask sits relative to the hips** (image y only), so the person should be roughly
